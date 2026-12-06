@@ -2,25 +2,90 @@
 
 ## 演習
 
-<!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
+<!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->cd /workspaces/lecture-ai-engineering-2026
 
 - STEP 3 の plan の最後の行：
-- STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
+
+  Plan: 36 to add, 0 to change, 0 to destroy.
+
+- STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック：
 
 ```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
 - STEP 4 の apply の最後の行：
+
+  Apply complete! Resources: 36 added, 0 changed, 0 destroyed.
+
 - STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
-- STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
+
+  E4YP2W72FVW7D
+
+- STEP 5 のログイン前の API の結果：
+
+  401 Unauthorized
+
+- STEP 5 の Lambda のログ：
 
 ```text
-
+2026-12-06T13:48:45.882000+00:00 2026/12/06/[$LATEST]d27a3847c0274d818e8e8ca6801d0b91 Using model: us.amazon.nova-lite-v1:0
+2026-12-06T13:48:59.072000+00:00 2026/12/06/[$LATEST]d27a3847c0274d818e8e8ca6801d0b91 Bedrock response: {"output": {"message": {"content": [{"text": "Terraformは、インフラストラクチャをコードとして管理するツールです。ハードウェアやクラウドサービスを自動的にプロビジョニングし、構成できます。宣言的な方法でインフラを記述し、変更を効率的に適用・管理します。"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 11, "outputTokens": 60, "totalTokens": 71, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-06T13:48:59.083000+00:00 2026/12/06/[$LATEST]d27a3847c0274d818e8e8ca6801d0b91 REPORT RequestId: c12ba1af-16f3-427a-a29f-0e4005b34bef    Duration: 14990.00 ms      Billed Duration: 15330 ms       Memory Size: 128 MB     Max Memory Used: 90 MB  Init Duration: 339.84 ms
 ```
 
 - 気づき・疑問：
+  - 今回は36個ものリソースをTerraformでまとめて構築したが、これを手動で構築することを考えると、再現性やメンテナンス性の観点でもIaCのメリットは大きいと感じた。
+  - planの段階で追加・変更・削除の対象が明確になるため、AIに作業を任せる場合にも人が判断しやすい。
+  - 未認証でAPIを呼び出すと401が返ることを確認した。
+  - 入力11トークン、出力60トークンという比較的短い質問でも約15秒かかった。モデルやメモリサイズを変更すると、どの程度処理時間に差が出るのか気になった。
+  - IAMポリシーを確認したところ、Bedrockに対するResourceがワイルドカードで指定されていた。実際のサービスでは、利用するモデルに権限を限定することも検討すべきではないか。
 
 ## 宿題
 
